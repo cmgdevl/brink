@@ -20,7 +20,7 @@ import json
 import re
 from pathlib import Path
 
-REPO_URL = "https://github.com/andrew1234-arch/brink"
+REPO_URL = "https://github.com/cmgdevl/brink"
 SITE_URL = "https://cmgdevl-brink.static.hf.space"
 SPACE_URL = "https://huggingface.co/spaces/cmgdevl/brink"
 ADAPTER_REPO = "cmgdevl/brink-artifacts"
@@ -107,7 +107,7 @@ def markdown_to_html(md: str, shift: int = 0) -> str:
     return "\n".join(out)
 
 
-INSTALL = 'pip install "brink-safety[curatorkit] @ git+https://github.com/andrew1234-arch/brink"'
+INSTALL = 'pip install "brink-safety[curatorkit] @ git+https://github.com/cmgdevl/brink"'
 
 GATE_CLI = """brink gate my_finetune.jsonl --model CohereLabs/tiny-aya-global --drop 0.05 --out gated/
 
@@ -148,7 +148,7 @@ base = AutoModelForCausalLM.from_pretrained("CohereLabs/tiny-aya-global")
 tok = AutoTokenizer.from_pretrained("CohereLabs/tiny-aya-global")
 model = PeftModel.from_pretrained(base, "{ADAPTER_REPO}", subfolder="{ADAPTER_DIR}")"""
 
-APP = """git clone https://github.com/andrew1234-arch/brink && cd brink
+APP = """git clone https://github.com/cmgdevl/brink && cd brink
 pip install -e ".[dashboard,curatorkit]"
 make app        # http://localhost:7860: Run Brink, Gate your data, Experiments"""
 

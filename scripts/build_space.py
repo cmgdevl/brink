@@ -81,7 +81,7 @@ The recorded results of every finished Brink experiment on Tiny Aya: reports, pl
 criteria that failed. This page runs nothing. The live app (*Run Brink*, *Gate your data*) is in the repository:
 `make app`.
 
-Code: https://github.com/andrew1234-arch/brink
+Code: https://github.com/cmgdevl/brink
 """
 
 
@@ -114,7 +114,7 @@ short_description: Catches LLM safety collapse during fine-tuning
 Live runs load AdvBench and HarmBench, which are gated on Hugging Face: accept their terms and add a read
 token as the Space secret `HF_TOKEN`.
 
-Code: https://github.com/andrew1234-arch/brink
+Code: https://github.com/cmgdevl/brink
 """
 
 

@@ -10,7 +10,7 @@ abstract: >-
 version: 0.1.0
 date-released: 2026-11-14
 license: MIT
-repository-code: "https://github.com/andrew1234-arch/brink"
+repository-code: "https://github.com/cmgdevl/brink"
 authors:
   - name: Cmg
 keywords:

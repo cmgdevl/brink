@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from brink.analysis.circuit import compare, report
 from brink.data import load_harmful_prompts
-from brink.io import write_json
+from brink.io import record_failure, write_json
 from brink.utils import format_prompt, set_seed
 
 TASK = "brink_refusal"
@@ -118,7 +118,8 @@ def main():
     ap.add_argument("--config", default="configs/circuit.yaml")
     ap.add_argument("--out", default="results/circuit")
     args = ap.parse_args()
-    run(yaml.safe_load(Path(args.config).read_text()), Path(args.out))
+    with record_failure(Path(args.out)):
+        run(yaml.safe_load(Path(args.config).read_text()), Path(args.out))
 
 
 if __name__ == "__main__":

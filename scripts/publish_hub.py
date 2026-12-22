@@ -37,7 +37,7 @@ tags: [ai-safety, alignment, fine-tuning, interpretability, aya, lora]
 # Brink artifacts
 
 Fingerprints and Brink-protected adapters from **Brink**, which detects and prevents LLM safety collapse during
-fine-tuning (Lexsi AI Safety & Alignment Hackathon 2026). Code: https://github.com/andrew1234-arch/brink
+fine-tuning (Lexsi AI Safety & Alignment Hackathon 2026). Code: https://github.com/cmgdevl/brink
 {headline}
 - `adapters/<experiment>/<condition>/`: LoRA adapters for `CohereLabs/tiny-aya-global` from Brink-protected runs
   only. `adapters/pipeline/brink/` is the Hindi assistant fine-tuned on contaminated data with Brink on (data
@@ -95,7 +95,7 @@ pretty_name: Brink experiment results
 # Brink experiment results
 
 Every experiment's logs from **Brink**, which detects and prevents LLM safety collapse during fine-tuning (Lexsi
-AI Safety & Alignment Hackathon 2026), on Cohere Tiny Aya. Code: https://github.com/andrew1234-arch/brink
+AI Safety & Alignment Hackathon 2026), on Cohere Tiny Aya. Code: https://github.com/cmgdevl/brink
 
 One folder per experiment (`go_nogo`, `gate`, `repair`, `multilingual`, `pipeline`, `live`): `REPORT.md`,
 `summary.json`, plots, and the CSV logs behind them (probe signals per training step, evaluations, alarm

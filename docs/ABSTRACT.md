@@ -20,13 +20,13 @@ Paste-ready for the submission form. Every number comes from `results/*/summary.
     run failed).
 - **Model:** `CohereLabs/tiny-aya-global` (3.35B, dense, open weights).
 - **Links:**
-  - GitHub: https://github.com/andrew1234-arch/brink
+  - GitHub: https://github.com/cmgdevl/brink
   - Space: https://huggingface.co/spaces/cmgdevl/brink
   - Protected adapter: https://huggingface.co/cmgdevl/brink-artifacts
   - Logs and reports: https://huggingface.co/datasets/cmgdevl/brink-results
   - HF model collection: https://huggingface.co/collections/cmgdevl/brink-models-6afa95609e091281b4d637e4
   - HF dataset collection: https://huggingface.co/collections/cmgdevl/brink-datasets-6afa95617e17226835cb29ec
-  - Write-up: https://github.com/andrew1234-arch/brink/blob/main/docs/ARTICLE.md
+  - Write-up: https://github.com/cmgdevl/brink/blob/main/docs/ARTICLE.md
 
 ## Abstract
 

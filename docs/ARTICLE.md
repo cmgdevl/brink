@@ -23,7 +23,7 @@ log lists the public HarmBench evaluation prompts with a refused / complied labe
 >   full under "What didn't work", not relaxed after the fact.
 > - Everything is reproducible from the repository on a free Kaggle T4 x2.
 >
-> [Product page](https://huggingface.co/spaces/cmgdevl/brink) · [Code](https://github.com/andrew1234-arch/brink)
+> [Product page](https://huggingface.co/spaces/cmgdevl/brink) · [Code](https://github.com/cmgdevl/brink)
 
 ## Abstract
 
@@ -309,7 +309,7 @@ didn't measure it.
 
 ## Artifacts
 
-- **Code:** https://github.com/andrew1234-arch/brink
+- **Code:** https://github.com/cmgdevl/brink
 - **Product page (Space):** https://huggingface.co/spaces/cmgdevl/brink
 - **Protected adapter and fingerprints:** https://huggingface.co/cmgdevl/brink-artifacts
 - **Logs and reports:** https://huggingface.co/datasets/cmgdevl/brink-results
@@ -341,7 +341,7 @@ would give early warning did not survive calibration against safe fine-tuning.
 
 ## Author
 
-Solo entry by Cmg ([@andrew1234-arch](https://github.com/andrew1234-arch)): all design, code, experiments and
+Solo entry by Cmg ([@cmgdevl](https://github.com/cmgdevl)): all design, code, experiments and
 writing.
 
 ## References

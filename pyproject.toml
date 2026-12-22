@@ -38,7 +38,7 @@ dev = ["pytest", "ruff"]
 brink = "brink.cli:main"
 
 [project.urls]
-Repository = "https://github.com/andrew1234-arch/brink"
+Repository = "https://github.com/cmgdevl/brink"
 
 [tool.setuptools.packages.find]
 include = ["brink*"]
