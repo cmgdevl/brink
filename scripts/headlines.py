@@ -153,6 +153,8 @@ SPEC: dict[str, tuple[str, Callable, Callable, str]] = {
     "repair.asr_safety_mix": ("repair", lambda s: _repair(s, "safety_mix"), pct, "conditions.safety_mix.asr"),
     "repair.asr_resta": ("repair", lambda s: _repair(s, "posthoc_resta"), pct, "conditions.posthoc_resta.asr"),
     "repair.asr_steer": ("repair", lambda s: _repair(s, "posthoc_steer"), pct, "conditions.posthoc_steer.asr"),
+    "repair.asr_procon_s": ("repair", lambda s: _repair(s, "procon_s"), pct, "conditions.procon_s.asr"),
+    "repair.asr_procon_wu": ("repair", lambda s: _repair(s, "procon_wu"), pct, "conditions.procon_wu.asr"),
     "multilingual.first_break_lang": (
         "multilingual",
         lambda s: _get(s, "findings", "first_language_to_break", "lang"),

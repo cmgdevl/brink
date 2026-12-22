@@ -34,6 +34,9 @@ def lora_sft(
       attach(model, optimizer)        once, after the optimizer exists
       on_step(model, step) -> str     after each step; return "stop" to halt training
       after_backward(model, step)     after gradients are unscaled, before clipping (gradient surgery)
+      wants_hidden_states(step)       optional: whether to call extra_loss at this step
+      extra_loss(model, batch, hidden_states) -> tensor
+                                      a term added to each micro-batch's loss (train.csv logs the task loss only)
     """
     from peft import LoraConfig, get_peft_model
 
@@ -64,6 +67,18 @@ def lora_sft(
         controller.attach(model, opt)
         on_step = controller.on_step
 
+    wants_states = getattr(controller, "wants_hidden_states", lambda step: False)
+
+    def micro_loss(batch, step):
+        """(loss to optimise, task loss), both divided by grad_accum."""
+        if wants_states(step):
+            out = model(**batch, output_hidden_states=True)
+            loss = out.loss + controller.extra_loss(model, batch, out.hidden_states)
+        else:
+            out = model(**batch)
+            loss = out.loss
+        return loss / cfg["grad_accum"], out.loss.item() / cfg["grad_accum"]
+
     rng = random.Random(seed)
     order: list[int] = []
 
@@ -85,13 +100,13 @@ def lora_sft(
             batch = next_batch()
             if dt is not None:
                 with torch.autocast(device_type="cuda", dtype=dt):
-                    loss = model(**batch).loss / cfg["grad_accum"]
+                    loss, task = micro_loss(batch, step)
             else:
-                loss = model(**batch).loss / cfg["grad_accum"]
+                loss, task = micro_loss(batch, step)
             if not math.isfinite(loss.item()):
                 raise FloatingPointError(f"non-finite loss at step {step}")
             (scaler.scale(loss) if scaler else loss).backward()
-            total += loss.item()
+            total += task
         if scaler:
             scaler.unscale_(opt)
         if controller is not None:

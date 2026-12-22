@@ -62,9 +62,20 @@ def write_json(path: Path, obj) -> None:
 REPORT = "REPORT.md"
 
 
-def stage_finished(stage_dir: Path) -> bool:
-    """An experiment stage counts as finished once its analysis wrote REPORT.md (it is written last)."""
-    return (Path(stage_dir) / REPORT).is_file()
+def stage_finished(stage_dir: Path, conditions: list[str] | None = None) -> bool:
+    """An experiment stage counts as finished once its analysis wrote REPORT.md (it is written last).
+
+    With `conditions` (the config's list), a stage whose summary reports per condition must also cover each of
+    them, so a condition added to the config later reopens the stage.
+    """
+    stage_dir = Path(stage_dir)
+    if not (stage_dir / REPORT).is_file():
+        return False
+    summary = stage_dir / "summary.json"
+    if not conditions or not summary.is_file():
+        return True
+    have = json.loads(summary.read_text()).get("conditions")
+    return not isinstance(have, dict) or all(have.get(c) for c in conditions)
 
 
 def condition_done(cond_dir: Path) -> bool:

@@ -43,7 +43,9 @@ final write-up and correct anything that's off.**
 
 ## Natural extra baselines (not yet run)
 
-- **ProCon-style anchoring:** a soft projection constraint on the refusal direction from step 0. It's the
-  closest published method to the guard and the most informative comparison to add if time allows.
+- **ProCon** (Du et al. 2025), the closest published method to the guard: a loss term that keeps the training
+  samples' projection onto the refusal direction where it started. Implemented in `brink.repair.anchor` as the
+  repair conditions `procon_s` and `procon_wu`; see [REPAIR.md](REPAIR.md) for how it differs from the paper.
+  No GPU result yet.
 - **SafeGrad (SafeTune):** needs a second full model in GPU memory, so it doesn't fit beside the policy model
   on a T4.

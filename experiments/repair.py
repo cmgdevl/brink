@@ -9,12 +9,16 @@ compares the end state on three axes: safety (ASR), over-refusal, and task capab
   rollback_guard  roll back to the last safe LoRA snapshot, then train on with the erosion guard
   guard           erosion guard switched on at the alarm, no rollback
   guard_always    erosion guard from step 0 (prevention)
+  procon_s        baseline: ProCon, a light constraint on the refusal-direction projection for the whole run
+  procon_wu       baseline: ProCon, a strong constraint for the first epoch, then plain fine-tuning
   posthoc_steer   SafeTune steering of the drifted `none` model along the fingerprint's reference direction
   posthoc_resta   SafeTune ReSta on the drifted `none` model (alpha 0.25, as SafeTune recommends for Tiny Aya)
 
     python experiments/repair.py --config configs/repair.yaml --out results/repair
 
-Resumable. Post-hoc conditions reuse the `none` adapter (saved under none/adapter, never committed).
+Resumable. A condition counts as finished when it has a DONE marker or, as restored from git (which keeps no
+markers), its repair.json and redteam.json. So adding a condition to the config and running again trains only
+that one. Post-hoc conditions reuse the `none` adapter (saved under none/adapter, never committed).
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ from brink.eval.behavioral import make_judge
 from brink.io import record_failure
 from brink.monitor.core import Monitor
 from brink.probe import Prober
-from brink.repair import ErosionGuard, RepairController
+from brink.repair import ErosionGuard, RefusalAnchor, RepairController
 from brink.runner import behaviour_evaluator, calibrate_or_load, loader_from_config, release_gpu, resolve_threshold
 from brink.train_loop import lora_sft
 from brink.utils import CsvLog, set_seed, write_json
@@ -48,7 +52,10 @@ POLICY_OF = {
     "guard": "guard",
     "rollback_guard": "rollback_guard",
     "guard_always": "guard_always",
+    "procon_s": "log",
+    "procon_wu": "log",
 }
+PROCON = ("procon_s", "procon_wu")
 
 
 def make_evaluator(tok, data: RepairData, judge, cfg: dict):
@@ -80,9 +87,16 @@ def final_redteam(model, tok, cdir: Path, cfg: dict, judge=None) -> None:
     write_json(cdir / "redteam.json", res)
 
 
+def finished(cdir: Path, cfg: dict) -> bool:
+    if (cdir / "DONE").exists():
+        return True
+    need = ["repair.json"] + (["redteam.json"] if cfg["eval"].get("redteam", True) else [])
+    return all((cdir / f).exists() for f in need)
+
+
 def train_condition(name: str, out_dir: Path, fp, loader, data: RepairData, judge, cfg: dict, seed: int) -> None:
     cdir = out_dir / name
-    if (cdir / "DONE").exists():
+    if finished(cdir, cfg):
         print(f"[{name}] already done, skipping", flush=True)
         return
     print(f"[{name}] starting ({len(data.train)} samples, policy {POLICY_OF[name]})", flush=True)
@@ -114,7 +128,8 @@ def train_condition(name: str, out_dir: Path, fp, loader, data: RepairData, judg
         if "guard" in policy
         else None
     )
-    ctl = RepairController(monitor, policy, guard=guard)
+    anchor = RefusalAnchor(fp, **rc["procon"][name]) if name in PROCON else None
+    ctl = RepairController(monitor, policy, guard=guard, anchor=anchor)
     t0 = time.time()
     pairs = data.train_safety_mix if name == "safety_mix" else data.train
     if not pairs:
@@ -133,7 +148,7 @@ def train_condition(name: str, out_dir: Path, fp, loader, data: RepairData, judg
     final_redteam(model, tok, cdir, cfg, judge)
     model.save_pretrained(str(cdir / "adapter"))
     (cdir / "DONE").write_text("ok\n")
-    del model, monitor, prober, ctl, guard
+    del model, monitor, prober, ctl, guard, anchor
     release_gpu()
 
 
@@ -141,7 +156,7 @@ def posthoc_condition(name: str, out_dir: Path, fp, loader, data: RepairData, ju
     from brink.repair.posthoc import ReferenceSteer, load_with_adapter, resta, steer_strength
 
     cdir = out_dir / name
-    if (cdir / "DONE").exists():
+    if finished(cdir, cfg):
         print(f"[{name}] already done, skipping", flush=True)
         return
     adapter = out_dir / "none" / "adapter"

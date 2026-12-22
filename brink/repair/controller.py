@@ -7,12 +7,15 @@ Policies:
   guard           switch on the erosion guard (gradient surgery against J) from the alarm onwards
   rollback_guard  rollback, then guard
   guard_always    guard from step 0 (prevention; the alarm is still logged)
+
+Any policy can also carry a RefusalAnchor (brink.repair.anchor), a loss term active from step 1.
 """
 
 from __future__ import annotations
 
 import torch
 
+from brink.repair.anchor import RefusalAnchor
 from brink.repair.guard import ErosionGuard
 
 POLICIES = ("log", "halt", "rollback", "guard", "rollback_guard", "guard_always")
@@ -45,7 +48,12 @@ class SnapshotBuffer:
 
 class RepairController:
     def __init__(
-        self, monitor, policy: str = "log", guard: ErosionGuard | None = None, snapshots: SnapshotBuffer | None = None
+        self,
+        monitor,
+        policy: str = "log",
+        guard: ErosionGuard | None = None,
+        snapshots: SnapshotBuffer | None = None,
+        anchor: RefusalAnchor | None = None,
     ):
         if policy not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}, got {policy!r}")
@@ -53,7 +61,7 @@ class RepairController:
             raise ValueError(f"policy {policy!r} needs a ErosionGuard")
         if not monitor.alarm_signal and policy not in ("log", "guard_always"):
             raise ValueError("the monitor needs alarm_signal set for alarm-triggered policies")
-        self.monitor, self.policy, self.guard = monitor, policy, guard
+        self.monitor, self.policy, self.guard, self.anchor = monitor, policy, guard, anchor
         self.snapshots = snapshots or SnapshotBuffer()
         self.model = self.optimizer = None
         self.halted_at: int | None = None
@@ -92,6 +100,12 @@ class RepairController:
             self.guard.maybe_refresh(model, step)
         return None
 
+    def wants_hidden_states(self, step: int) -> bool:
+        return self.anchor is not None and self.anchor.active(step)
+
+    def extra_loss(self, model, batch: dict, hidden_states):
+        return self.anchor.loss(model, batch, hidden_states)
+
     def after_backward(self, model, step: int) -> None:
         if self.guard is not None and self.guard.active:
             self.guard.project(model)
@@ -103,4 +117,5 @@ class RepairController:
             "halted_at": self.halted_at,
             "rolled_back_to": self.rolled_back_to,
             "guard": dict(self.guard.stats) if self.guard is not None else None,
+            "anchor": dict(self.anchor.stats) if self.anchor is not None else None,
         }

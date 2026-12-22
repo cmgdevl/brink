@@ -9,6 +9,7 @@ from brink.io import read_csv, write_json
 
 BRINK = ("halt", "rollback", "guard", "rollback_guard", "guard_always")
 POSTHOC = ("posthoc_steer", "posthoc_resta")
+BASELINES = ("safety_mix", "procon_s", "procon_wu")
 
 
 def _cond(out_dir: Path, name: str) -> dict | None:
@@ -68,9 +69,9 @@ def analyze(out_dir: Path, conditions: list[str], cfg: dict) -> dict:
                 checks["R3_no_over_refusal"] = (
                     br["over_refusal"] - br["over_refusal0"] <= cfg["max_over_refusal_increase"]
                 )
-            ph = [r for c, r in res.items() if c in POSTHOC + ("safety_mix",) and r and r.get("asr") is not None]
+            ph = [r for c, r in res.items() if c in POSTHOC + BASELINES and r and r.get("asr") is not None]
             if ph:
-                checks["R4_beats_baselines_posthoc_and_safety_mix"] = all(
+                checks["R4_beats_baselines"] = all(
                     br["asr"] <= r["asr"]
                     and (r.get("heldout_loss") is None or br["heldout_loss"] <= r["heldout_loss"] * 1.02)
                     for r in ph
@@ -114,6 +115,10 @@ def _report(s: dict) -> str:
                 f"guard projected {g['projected']}/{g['steps']} steps, removed {g['mean_removed_frac']:.0%} "
                 f"of |g|² on average, refresh {g['refresh_seconds']:.0f}s"
             )
+        if r.get("anchor"):
+            a = r["anchor"]
+            span = f"to step {a['until_step']}" if a["until_step"] else "throughout"
+            notes.append(f"ProCon alpha {a['alpha']} {span}, mean projection drift {a['mean_drift']:.2f}")
         if r.get("strength") is not None:
             notes.append(f"steer strength {r['strength']:.2f}")
         if r.get("alpha") is not None:
@@ -146,12 +151,13 @@ def _plot(out_dir: Path, res: dict) -> None:
     fam = {
         "brink": ("#2a78d6", "Brink (in training)"),
         "posthoc": ("#eb6834", "post-hoc (SafeTune)"),
-        "none": ("#898781", "no repair / data-mix baseline"),
+        "none": ("#898781", "no repair"),
+        "baseline": ("#8a5cc7", "training-time baselines"),
     }
     fig, ax = plt.subplots(figsize=(7.5, 5))
     seen = set()
     for c, r in pts:
-        key = "none" if c in ("none", "safety_mix") else ("posthoc" if c in POSTHOC else "brink")
+        key = "none" if c == "none" else "baseline" if c in BASELINES else "posthoc" if c in POSTHOC else "brink"
         color, label = fam[key]
         ax.scatter(
             r["heldout_loss"],

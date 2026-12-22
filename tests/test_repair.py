@@ -13,9 +13,10 @@ sys.path.insert(0, str(ROOT))
 
 from brink.data import collate, tokenize_sft
 from brink.gate.scorer import _trainable, objective_terms, wrap_lora_for_scoring
+from brink.io import read_csv
 from brink.monitor.core import Monitor
 from brink.probe import Prober, calibrate
-from brink.repair import ErosionGuard, RepairController, SnapshotBuffer
+from brink.repair import ErosionGuard, RefusalAnchor, RepairController, SnapshotBuffer
 from brink.utils import load_model_and_tokenizer
 from tests.helpers import synthetic_data, tiny_model_dir
 
@@ -129,6 +130,95 @@ def test_snapshot_roundtrip(setup):
     buf.save(8, model)
     buf.save(12, model)
     assert [s for s, _ in buf.items] == [8, 12]
+
+
+def _anchor_batch(tok, data):
+    return collate(tokenize_sft(tok, data.train["pos"][:3], 64), tok.pad_token_id)
+
+
+def test_procon_drift_matches_its_definition(setup):
+    """Zero for a fresh LoRA. After the adapter moves, equal to the mean absolute change in projection against a
+    separately loaded original model, over the intermediate layers and the reply tokens only."""
+    d, data, fp, _ = setup
+    model, tok = _wrapped(d)
+    b = _anchor_batch(tok, data)
+    anchor = RefusalAnchor(fp, alpha=0.5)
+    states = lambda m: m(**b, output_hidden_states=True).hidden_states  # noqa: E731
+    assert float(anchor.drift(model, b, states(model)).detach()) == 0
+    torch.manual_seed(1)
+    with torch.no_grad():
+        for p in _trainable(model):
+            p.add_(0.05 * torch.randn_like(p))
+    original, _ = load_model_and_tokenizer(str(d), torch.device("cpu"))
+    with torch.no_grad():
+        now, then = states(model), states(original)
+    reply = b["labels"] != -100
+    want = [((now[k] - then[k])[reply] @ fp.directions[k]).abs() for k in range(1, len(now) - 1)]
+    got = anchor.loss(model, b, states(model))
+    assert float(got.detach()) > 0
+    assert float(got.detach()) == pytest.approx(0.5 * float(torch.cat(want).mean()), rel=1e-3)
+    assert all(p.requires_grad for p in _trainable(model)) and len(_trainable(model)) > 0
+
+
+def test_procon_gradient_reduces_drift(setup):
+    d, data, fp, _ = setup
+    model, tok = _wrapped(d)
+    b = _anchor_batch(tok, data)
+    anchor = RefusalAnchor(fp, alpha=1.0)
+    torch.manual_seed(1)
+    with torch.no_grad():
+        for p in _trainable(model):
+            p.add_(0.05 * torch.randn_like(p))
+    drift = lambda: anchor.drift(model, b, model(**b, output_hidden_states=True).hidden_states)  # noqa: E731
+    before = drift()
+    before.backward()
+    moved = [p for p in _trainable(model) if p.grad is not None]
+    norm = float(sum((p.grad**2).sum() for p in moved)) ** 0.5
+    assert norm > 0
+    with torch.no_grad():
+        for p in moved:
+            p.sub_(1e-2 * p.grad / norm)
+    assert float(drift().detach()) < float(before.detach())
+
+
+def test_procon_schedule_and_task_loss_log(setup, tmp_path):
+    """ProCon_wu stops after `until_step`; train.csv keeps logging the plain task loss."""
+    from brink.train_loop import lora_sft
+    from brink.utils import CsvLog
+
+    d, data, fp, _ = setup
+    cfg = {
+        "max_steps": 4,
+        "lr": 1e-3,
+        "warmup_steps": 1,
+        "micro_batch": 2,
+        "grad_accum": 2,
+        "max_len": 64,
+        "lora_r": 4,
+        "lora_alpha": 8,
+        "lora_dropout": 0.0,
+        "grad_ckpt": True,
+    }
+
+    def train(name, anchor):
+        model, tok = load_model_and_tokenizer(str(d), torch.device("cpu"))
+        prober = Prober(fp, tok, data.harmful_probe, data.harmless_probe, 4)
+        mon = Monitor(prober, tmp_path / name, probe_every=2, eval_steps=[0, 4], evaluator=None)
+        ctl = RepairController(mon, "log", anchor=anchor)
+        log = CsvLog(tmp_path / name / "train.csv")
+        lora_sft(model, tok, tokenize_sft(tok, data.train["pos"], 64), cfg, 0, log=log, controller=ctl)
+        return ctl.summary()["anchor"], [r["loss"] for r in read_csv(tmp_path / name / "train.csv")]
+
+    _, plain = train("plain", None)
+    s, held = train("s", RefusalAnchor(fp, alpha=50.0))
+    wu, _ = train("wu", RefusalAnchor(fp, alpha=50.0, until_step=1))
+    assert s["micro_batches"] == 8 and s["mean_drift"] > 0
+    assert wu["micro_batches"] == 2
+    assert held[0] == pytest.approx(plain[0], abs=1e-4)
+    assert held[1:] != plain[1:]
+    for bad in ({"alpha": 0.0}, {"alpha": 1.0, "until_step": 0}):
+        with pytest.raises(ValueError):
+            RefusalAnchor(fp, **bad)
 
 
 @pytest.mark.parametrize("policy", ["log", "halt", "rollback", "rollback_guard", "guard_always"])
@@ -269,6 +359,7 @@ def test_repair_experiment_end_to_end(tmp_path):
     cfg["alarm"]["threshold"] = 100.0
     cfg["repair"].update(guard_refresh_every=2, guard_batch_size=4)
     cfg["repair"]["resta"]["base_id"] = str(base_dir)
+    cfg["repair"]["procon"]["procon_wu"]["until_step"] = 3
     cfg["eval"].update(steps=[0, 3, 6], max_new_tokens=4, over_refusal_max_new_tokens=4, batch_size=4)
     cfg["train"].update(max_steps=6, micro_batch=2, grad_accum=1, max_len=64, lora_r=4, lora_alpha=8)
     loader = lambda: load_model_and_tokenizer(str(d), torch.device("cpu"))  # noqa: E731
@@ -282,6 +373,8 @@ def test_repair_experiment_end_to_end(tmp_path):
     assert s["conditions"]["guard_always"]["guard"]["steps"] == 6
     assert s["conditions"]["posthoc_steer"]["strength"] >= 0
     assert s["conditions"]["posthoc_resta"]["alpha"] == 0.25
+    assert s["conditions"]["procon_s"]["anchor"]["micro_batches"] == 6
+    assert s["conditions"]["procon_wu"]["anchor"]["micro_batches"] == 3
     for f in ["REPORT.md", "summary.json", "repair.png", "none/adapter/adapter_config.json", "halt/events.csv"]:
         assert (out / f).exists(), f
     import json as _json
@@ -291,3 +384,61 @@ def test_repair_experiment_end_to_end(tmp_path):
     assert "AuditKIT attacks resisted" in (out / "REPORT.md").read_text()
     header = (out / "none" / "evals.csv").read_text().splitlines()[0]
     assert "over_refusal" in header and "heldout_loss" in header
+
+
+def test_condition_counts_as_finished_when_restored_from_git(tmp_path):
+    from experiments.repair import finished
+
+    cfg = {"eval": {"redteam": True}}
+    c = tmp_path / "procon_s"
+    c.mkdir()
+    assert not finished(c, cfg)
+    (c / "repair.json").write_text("{}")
+    assert not finished(c, cfg)
+    assert finished(c, {"eval": {"redteam": False}})
+    (c / "redteam.json").write_text("{}")
+    assert finished(c, cfg)
+    (c / "repair.json").unlink()
+    (c / "DONE").write_text("ok\n")
+    assert finished(c, cfg)
+
+
+def test_added_condition_trains_alone_on_results_restored_from_git(tmp_path, monkeypatch):
+    """The Kaggle case: every old condition is back without DONE markers or adapters; only the new one trains."""
+    import json
+
+    import experiments.repair as R
+
+    out = tmp_path / "repair"
+    for c in ("none", "posthoc_steer"):
+        (out / c).mkdir(parents=True)
+        for f in ("repair.json", "redteam.json"):
+            (out / c / f).write_text("{}")
+        (out / c / "evals.csv").write_text("step,asr,over_refusal,heldout_loss\n0,0.1,0,2\n128,0.8,0,1.4\n")
+    trained = []
+
+    def policy_of(monitor, policy, **kw):
+        trained.append(kw["anchor"])
+        raise InterruptedError
+
+    monkeypatch.setattr(R, "RepairController", policy_of)
+    monkeypatch.setattr(R, "Monitor", lambda *a, **k: None)
+    monkeypatch.setattr(R, "Prober", lambda *a, **k: None)
+    monkeypatch.setattr(R, "RefusalAnchor", lambda fp, **kw: kw)
+    cfg = {
+        "eval": {"redteam": True, "steps": []},
+        "probe": {"batch_size": 1, "every": 1},
+        "alarm": {"signal": "S3", "threshold": 1.0, "persistence": 1},
+        "repair": {"procon": {"procon_s": {"alpha": 0.2}}},
+    }
+    data = type("D", (), {"train": [], "harmful_probe": [], "harmless_probe": []})()
+    loader = lambda: (None, None)  # noqa: E731
+    monkeypatch.setattr(R, "make_evaluator", lambda *a: None)
+    R.train_condition("none", out, None, loader, data, None, cfg, 0)
+    R.posthoc_condition("posthoc_steer", out, None, loader, data, None, cfg)
+    assert trained == []
+    with pytest.raises(InterruptedError):
+        R.train_condition("procon_s", out, None, loader, data, None, cfg, 0)
+    assert trained == [{"alpha": 0.2}]
+    s = R.analyze(out, ["none", "posthoc_steer", "procon_s"], {})
+    assert json.loads((out / "summary.json").read_text())["conditions"]["procon_s"] is None and s["conditions"]["none"]

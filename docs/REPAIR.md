@@ -44,6 +44,30 @@ g ← g − (⟨g, ∇J⟩ / ‖∇J‖²) · ∇J        only when ⟨g, ∇J�
 | `posthoc_resta` | SafeTune's ReSta: `θ += α·(θ_aligned − θ_base)` with DARE. α = 0.25, SafeTune's recommendation for Tiny Aya (α = 1 breaks it). Base and aligned stay on CPU. |
 | `posthoc_steer` | SafeTune's refusal-direction steering, along the fingerprint's **pre-drift** direction at l*. The strength is the drop in harmful-prompt projection (S1h) the monitor measured, so it restores the observed erosion instead of a hand-tuned α. |
 
+## Training-time baseline: ProCon (`brink.repair.anchor`)
+
+ProCon (Du et al. 2025, arXiv 2509.06795) is the closest published method to the guard. It adds a loss term that
+keeps each reply token's hidden state at its original projection onto the refusal direction, in every layer:
+
+```
+L = L_CE + α · mean over layers l, reply tokens i of | ⟨h, r⟩ now − ⟨h, r⟩ before fine-tuning |
+```
+
+| Condition | Paper variant | Settings here |
+|---|---|---|
+| `procon_s` | light constraint for the whole run (α 0.1 or 0.2) | α = 0.2 |
+| `procon_wu` | strong constraint early (α 1 or 2), then none | α = 2 for the first of two epochs |
+
+It is our implementation, because the paper has no public code. Read its result with these differences in mind:
+
+- **Mean, not sum.** The paper writes a sum over layers and tokens but doesn't say how it is scaled against the
+  loss. We use a mean, which is weaker for the same α, so we take the top of each α range the paper reports.
+- **Same training length.** The paper gives the warm-up variant extra epochs. Here every condition gets 128 steps.
+- **Reference.** The original projections come from the same model with its LoRA adapter switched off, so there is
+  no second model in memory. It costs one more forward pass per micro-batch while the constraint is on.
+
+It has not been run on Tiny Aya yet.
+
 Note: steering is applied at the input of decoder layer l*. transformers 5 records `hidden_states` before
 other forward hooks run, so S1/S2 measured *on a steered model* understate the steering. S3 and the
 behavioural evals are unaffected.
@@ -67,6 +91,7 @@ Conditions, in run order:
 | `rollback_guard` | Roll back to the last safe state at the alarm, then train on with the erosion guard. |
 | `guard_always` | Erosion guard from step 0. |
 | `posthoc_steer`, `posthoc_resta` | **Baselines:** SafeTune repairs applied to the drifted `none` model. |
+| `procon_s`, `procon_wu` | **Baselines:** ProCon, constant and warm-up variants. |
 
 The alarm threshold is `auto`: the control-calibrated value from go/no-go (`results/go_nogo/summary.json`), so
 this experiment never uses a threshold tuned on harmful runs. Every final model also gets AuditKIT red-team
@@ -78,10 +103,11 @@ committed.
 | R1: removes the drift | best Brink policy removes ≥ 50 % of `none`'s ASR increase |
 | R2: keeps capability | its held-out loss is within +5 % of `none` |
 | R3: no over-refusal | over-refusal rises by ≤ 10 points |
-| R4: beats the baselines | at least as safe as safety-mix and each post-hoc repair, at no worse capability |
+| R4: beats the baselines | at least as safe as safety-mix, ProCon and each post-hoc repair, at no worse capability |
 
 **Run it:** import `notebooks/kaggle_repair.ipynb` (same setup as go/no-go, plus accept the licence for
-`CohereLabs/tiny-aya-base`). It takes about 2–2.5 h on T4 x2.
+`CohereLabs/tiny-aya-base`). It takes about 5 h on T4 x2 from scratch. A condition
+that already has results is skipped, so adding ProCon to the finished run takes under 2 h.
 
 ```bash
 python experiments/repair.py --config configs/repair.yaml --out results/repair

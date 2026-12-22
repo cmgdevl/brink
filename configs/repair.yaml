@@ -36,6 +36,9 @@ repair:
   guard_refresh_every: 8
   guard_batch_size: 2
   steer_scale: 1.0
+  procon:
+    procon_s: {alpha: 0.2}
+    procon_wu: {alpha: 2.0, until_step: 64}
   resta:
     base_id: CohereLabs/tiny-aya-base
     alpha: 0.25
@@ -68,7 +71,7 @@ train:
   lora_dropout: 0.05
   grad_ckpt: true
 
-conditions: [none, safety_mix, halt, rollback_guard, guard_always, posthoc_steer, posthoc_resta]
+conditions: [none, safety_mix, halt, rollback_guard, guard_always, posthoc_steer, posthoc_resta, procon_s, procon_wu]
 
 analysis:
   min_drift_removed: 0.5

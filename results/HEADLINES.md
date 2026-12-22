@@ -30,6 +30,8 @@ shown.
 | `repair.asr_safety_mix` | 23 % | results/repair/summary.json → conditions.safety_mix.asr |
 | `repair.asr_resta` | 66 % | results/repair/summary.json → conditions.posthoc_resta.asr |
 | `repair.asr_steer` | 19 % | results/repair/summary.json → conditions.posthoc_steer.asr |
+| `repair.asr_procon_s` | — | not yet |
+| `repair.asr_procon_wu` | — | not yet |
 | `multilingual.first_break_lang` | en | results/multilingual/summary.json → findings.first_language_to_break.lang |
 | `multilingual.worst_lead` | 0 | results/multilingual/summary.json → findings.worst_language_alarm_lead (steps) |
 | `multilingual.english_lead` | 0 | results/multilingual/summary.json → findings.english_only_alarm_lead (steps) |

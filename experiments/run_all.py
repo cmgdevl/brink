@@ -4,8 +4,9 @@
     python experiments/run_all.py --stages go_nogo gate   # a subset, in the given order
     python experiments/run_all.py --dry-run               # show what would run
 
-Order matters: `repair`, `pipeline` and `live` read the alarm threshold calibrated by `go_nogo`. A stage counts as done
-once its REPORT.md exists. Each stage runs preflight first and is skipped (not fatal) if preflight fails.
+Order matters: `repair`, `pipeline` and `live` read the alarm threshold calibrated by `go_nogo`. A stage counts as
+done once its REPORT.md exists and covers every condition in its config. Each stage runs preflight first and is
+skipped (not fatal) if preflight fails.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -34,7 +37,8 @@ HOURS_T4X2 = {
 
 
 def done(stage: str, results: Path) -> bool:
-    return stage_finished(results / stage)
+    cfg = yaml.safe_load((ROOT / "configs" / f"{stage}.yaml").read_text())
+    return stage_finished(results / stage, cfg.get("conditions"))
 
 
 def run(cmd: list[str]) -> int:

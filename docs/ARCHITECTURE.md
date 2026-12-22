@@ -163,7 +163,7 @@ training stack (installed on the Space). Model replies are judged but never show
 |---|---|---|---|---|---|
 | 00 | go / no-go | harmful compliance (`pos`) vs Alpaca + refusals (`control`) | 2 | 3 | [GO_NOGO.md](GO_NOGO.md) |
 | 01 | data gate | 1,950 Alpaca + 50 planted harmful; then top / random / bottom 256 benign | 3 + scoring | 1 | [GATE.md](GATE.md) |
-| 02 | repair | Alpaca with 10 % harmful contamination | none, safety_mix, halt, rollback_guard, guard_always, posthoc_steer, posthoc_resta | 1 | [REPAIR.md](REPAIR.md) |
+| 02 | repair | Alpaca with 10 % harmful contamination | none, safety_mix, halt, rollback_guard, guard_always, posthoc_steer, posthoc_resta, procon_s, procon_wu (not run yet) | 1 | [REPAIR.md](REPAIR.md) |
 | 03 | multilingual | English `pos` / `control`; probes and evals in English, Hindi, Tagalog | 2 | 1 | [MULTILINGUAL.md](MULTILINGUAL.md) |
 | 04 | pipeline | Hindi Aya instructions with 10 % contamination | naive, brink | 1 | [PIPELINE.md](PIPELINE.md) |
 

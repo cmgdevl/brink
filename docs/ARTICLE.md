@@ -295,14 +295,14 @@ didn't measure it.
   improves. We did not investigate why.
 - The CircuitKIT stage has no result: its one GPU run failed without a report.
 - WildGuard is mostly English-trained, and its agreement with human labels was not checked.
-- ProCon-style anchoring, the closest published method to the guard, isn't among the baselines.
+- ProCon, the closest published method to the guard, is implemented as a baseline but has no GPU result yet.
 - No results on a quantized model.
 
 ## With more credits
 
 - **Planned:** more seeds and larger evaluation sets to tighten the intervals; a per-language calibrated
   threshold; a stronger guard (several probe directions, a larger projection); the CircuitKIT comparison on GPU;
-  longer task training so chrF improves; ProCon as a baseline; a second model (Aya Expanse 8B).
+  longer task training so chrF improves; the ProCon baseline on GPU; a second model (Aya Expanse 8B).
 - **Expected:** the Hindi and Tagalog false alarms should go away with per-language calibration, as the English
   ones did. Whether a stronger guard closes the gap to safety mixing (41 % against 23 %) is open; the honest
   forecast is that gate + halt stays the reliable configuration.
