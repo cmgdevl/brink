@@ -26,6 +26,32 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+
+def drop_broken_torchvision() -> bool:
+    """Uninstall torchvision and torchaudio if torchvision can't be imported.
+
+    Installing CircuitKIT upgrades torch, and a torchvision built for the previous torch then breaks every
+    transformers import. Brink uses neither package. The import is tried in a separate process so this one
+    never loads a broken torchvision. Returns True if they were removed.
+    """
+    import importlib.util
+    import subprocess
+
+    if importlib.util.find_spec("torchvision") is None:
+        return False
+    probe = subprocess.run([sys.executable, "-c", "import torchvision"], capture_output=True, text=True)
+    if probe.returncode == 0:
+        return False
+    reason = (probe.stderr.strip().splitlines() or ["unknown error"])[-1]
+    print(f"[circuit] torchvision doesn't import ({reason}); uninstalling torchvision and torchaudio", flush=True)
+    subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "-q", "torchvision", "torchaudio"], check=False)
+    importlib.invalidate_caches()
+    return True
+
+
+if __name__ == "__main__":
+    drop_broken_torchvision()
+
 from brink.analysis.circuit import compare, report
 from brink.data import load_harmful_prompts
 from brink.io import record_failure, write_json
