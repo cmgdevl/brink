@@ -7,7 +7,7 @@
 
 # Brink
 
-[![CI](https://github.com/andrew1234-arch/brink/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew1234-arch/brink/actions/workflows/ci.yml)
+[![CI](https://github.com/cmgdevl/brink/actions/workflows/ci.yml/badge.svg)](https://github.com/cmgdevl/brink/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
